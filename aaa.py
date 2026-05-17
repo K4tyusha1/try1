@@ -1,16 +1,22 @@
 from tkinter import *
+import math
 
 root = Tk()
 root.title("deneme")
 root.resizable(width=False, height=False)
 root.geometry("300x300")
 
+
+projectiles = []
+fire_cooldown = 0
+proj_speed = 8
+
 width = 900
 height = 600
 p_speed = 6
-npc_speed = 2
-fps = 125
-framerate = 8
+npc_speed = 1
+tps = 125
+tickrate = 8
 player_x = 450
 player_y = 250
 npc_x = 700
@@ -30,14 +36,48 @@ top = None
 canvas = None
 
 
+def fire_projectile():
+    global fire_cooldown
+
+    if fire_cooldown > 0:
+        fire_cooldown -= 1
+        return
+
+    sx = npc_x + 15
+    sy = npc_y + 15
+
+    tx = player_x + 15
+    ty = player_y + 15
+
+    px = tx - sx
+    py = ty - sy
+
+    distance = math.sqrt(math.pow(px, 2) + math.pow(py, 2))
+
+    if distance == 0: return
+
+
+    yon_x = px / distance
+    yon_y = py / distance
+
+
+    vx = yon_x * proj_speed
+    vy = yon_y * proj_speed
+
+
+    projectiles.append({"x": sx, "y": sy, "vx": vx, "vy": vy})
+
+    fire_cooldown = 75
+
+
 def settings():
-    global entry_p_hiz,entry_npc_hiz,p_speed,npc_speed,fps,framerate,top,canvas
+    global entry_p_hiz,entry_npc_hiz,p_speed,npc_speed,tps,tickrate,top,canvas
 
     try:
         p_speed = int(entry_p_hiz.get())
         npc_speed = int(entry_npc_hiz.get())
-        fps = int(entry_fps.get())
-        framerate = 1000 // fps  # Yeni FPS'e göre framerate'i güncelle
+        tps = int(entry_tps.get())
+        tickrate = 1000 // tps
     except ValueError:
         pass
 
@@ -121,8 +161,6 @@ def npc_move():
     if player_x > npc_x: npc_x += npc_speed
     if player_y > npc_y: npc_y += npc_speed
 
-
-
 def update():
     global player_x,player_y
     if keys.get("D") or keys.get("d"): player_x += p_speed
@@ -133,14 +171,33 @@ def update():
     action_box_mech()
     npc_move()
 
+    fire_projectile()
+
+    for p in projectiles[:]:
+        p["x"] += p["vx"]
+        p["y"] += p["vy"]
+
+        if p["x"] < 0 or p["x"] > width or p["y"] < 0 or p["y"] > height:
+            projectiles.remove(p)
+
 def draw():
     canvas.delete("all")
     bg_maker()
     wall_maker()
     canvas.create_rectangle(player_x,player_y,player_x+30,player_y+30,fill="red")
     canvas.create_rectangle(npc_x, npc_y, npc_x + 30, npc_y + 30, fill="yellow")
+
+    fire_projectile()
+
+    for p in projectiles[:]:
+        p["x"] += p["vx"]
+        p["y"] += p["vy"]
+
+    for p in projectiles[:]:
+        canvas.create_line(p["x"], p["y"], p["x"] + (p["vx"] * 5), p["y"] + (p["vy"] * 5), fill="cyan", width=9)
+
     update()
-    top.after(framerate,draw)
+    top.after(tickrate,draw)
 
 Label(root,text="istediğiniz oyuncunun hızını giriniz").pack()
 entry_p_hiz = Entry(root)
@@ -148,9 +205,9 @@ entry_p_hiz.pack()
 Label(root,text="istediğiniz npcnin hızını giriniz").pack()
 entry_npc_hiz = Entry(root)
 entry_npc_hiz.pack()
-Label(root,text="istediğiniz saniye başına kare sayısını giriniz").pack()
-entry_fps = Entry(root)
-entry_fps.pack()
+Label(root,text="istediğiniz tick hızını giriniz").pack()
+entry_tps = Entry(root)
+entry_tps.pack()
 Label(root,text="varsayılan değerleri kullanmak için girdileri boş bırakınız.").pack()
 buton = Button(root, text="Onayla", command=settings)
 buton.pack()
